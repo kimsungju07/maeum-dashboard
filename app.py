@@ -8,7 +8,7 @@ st.set_page_config(page_title="마음지도", page_icon="🗺️", layout="wide"
 
 @st.cache_data
 def get_data():
-    return load_data("data/merged.csv")
+    return load_data("merged.csv")
 
 
 df = get_data()
