@@ -58,3 +58,10 @@ def top_region(df):
         return None
     row = df.loc[df["우울감경험률"].idxmax()]
     return f'{row["시도"]} {row["시군구"]} ({row["우울감경험률"]}%)'
+
+
+def pair_corr(df, xcol, ycol="우울감경험률"):
+    """근거 2 산점도 위에 보여 줄 두 열의 상관계수. 3행 미만이면 None."""
+    if len(df) < 3:
+        return None
+    return float(round(df[xcol].corr(df[ycol]), 2))

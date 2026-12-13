@@ -1,5 +1,5 @@
 """logic.py 함수 테스트: python test_logic.py"""
-from logic import load_data, filter_data, kpi, sido_mean, factor_corr
+from logic import load_data, filter_data, kpi, sido_mean, factor_corr, pair_corr
 
 df = load_data("data/merged.csv")
 ALL = sorted(df["시도"].unique())
@@ -29,6 +29,11 @@ c = factor_corr(df)
 check("factor_corr", "3년 전체 데이터", len(c) == 3 and c.iloc[0, 0] == "스트레스 인지율", c.to_dict("records"))
 c0 = factor_corr(df.iloc[0:2])
 check("factor_corr", "2행뿐인 데이터", c0.empty, "빈 표")
+
+p1 = pair_corr(df, "스트레스인지율")
+check("pair_corr", "3년 전체·스트레스 인지율", p1 == 0.39, str(p1))
+p0 = pair_corr(df.iloc[0:2], "1인가구비율")
+check("pair_corr", "2행뿐인 데이터", p0 is None, str(p0))
 
 for r in results:
     print(" | ".join(map(str, r)))

@@ -1,14 +1,15 @@
 import altair as alt
 import streamlit as st
 
-from logic import load_data, filter_data, kpi, sido_mean, factor_corr
+from logic import FACTORS, load_data, filter_data, kpi, sido_mean, factor_corr, pair_corr
 
 st.set_page_config(page_title="마음지도", page_icon="🗺️", layout="wide")
 
 
 @st.cache_data
 def get_data():
-    return load_data("merged.csv")
+    import os
+    return load_data("merged.csv" if os.path.exists("merged.csv") else "data/merged.csv")
 
 
 df = get_data()
@@ -63,31 +64,36 @@ with left:
 with right:
     tab1, tab2 = st.tabs(["근거 2 · 산점도", "근거 3 · 요인별 상관계수"])
     with tab1:
+        x_name = st.radio("x축으로 볼 요인", ["1인가구 비율", "스트레스 인지율"], horizontal=True)
+        x_col = FACTORS[x_name]
+        r_xy = pair_corr(fdf, x_col)
+        st.caption(f"{x_name}과 우울감 경험률의 상관계수 r = {'-' if r_xy is None else f'{r_xy:+.2f}'}")
         points = (
             alt.Chart(fdf)
             .mark_circle(size=50, opacity=0.5, color="#2f6fd1")
             .encode(
-                x=alt.X("1인가구비율:Q", title="1인가구 비율 (%)", scale=alt.Scale(zero=False)),
+                x=alt.X(f"{x_col}:Q", title=f"{x_name} (%)", scale=alt.Scale(zero=False)),
                 y=alt.Y("우울감경험률:Q", title="우울감 경험률 (%)"),
-                tooltip=["시도", "시군구", "1인가구비율", "우울감경험률", "스트레스인지율"],
+                tooltip=["시도", "시군구", "1인가구비율", "스트레스인지율", "우울감경험률"],
             )
         )
-        trend = points.transform_regression("1인가구비율", "우울감경험률").mark_line(color="#202124", size=2)
-        st.altair_chart((points + trend).properties(height=380), use_container_width=True)
+        trend = points.transform_regression(x_col, "우울감경험률").mark_line(color="#9aa0a6", size=2)
+        st.altair_chart((points + trend).properties(height=340), use_container_width=True)
     with tab2:
         corr = factor_corr(fdf)
-        cbar = (
-            alt.Chart(corr)
-            .mark_bar(cornerRadiusEnd=4)
-            .encode(
-                x=alt.X("상관계수:Q", title="우울감 경험률과의 상관계수 (r)", scale=alt.Scale(domain=[-0.6, 0.6])),
-                y=alt.Y("요인:N", sort="-x", title=None),
-                color=alt.condition("datum.상관계수 > 0.3", alt.value("#2f6fd1"), alt.value("#b0b6bd")),
-                tooltip=["요인", "상관계수"],
-            )
-            .properties(height=380)
+        base = alt.Chart(corr).encode(
+            y=alt.Y("요인:N", sort="-x", title=None),
+            x=alt.X("상관계수:Q", title="우울감 경험률과의 상관계수 (r)", scale=alt.Scale(domain=[-1, 1])),
         )
-        st.altair_chart(cbar, use_container_width=True)
+        cbar = base.mark_bar(cornerRadiusEnd=4).encode(
+            color=alt.condition("datum.상관계수 > 0.3", alt.value("#2f6fd1"), alt.value("#b0b6bd")),
+            tooltip=["요인", "상관계수"],
+        )
+        labels = base.mark_text(align="left", dx=6, fontSize=13, color="#9aa0a6").encode(
+            text=alt.Text("상관계수:Q", format="+.2f")
+        )
+        st.altair_chart((cbar + labels).properties(height=380), use_container_width=True)
+        st.caption("r은 -1~1 사이 값이에요. 0에 가까우면 관계가 거의 없고, 1에 가까울수록 함께 높아져요. 함께 움직인다고 원인이라는 뜻은 아니에요.")
 
 # ---------------- 데이터 보기 ----------------
 with st.expander("데이터 보기"):
